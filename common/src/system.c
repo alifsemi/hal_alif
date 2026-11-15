@@ -81,7 +81,10 @@ void SystemInit(void)
 	__DSB();
 	__ISB();
 
-#if DT_NODE_HAS_STATUS(DT_NODELABEL(ns), okay)
+	/* The SAU and TGU are secure-only; when Zephyr runs non-secure the
+	 * secure firmware (TF-M) owns their configuration.
+	 */
+#if DT_NODE_HAS_STATUS(DT_NODELABEL(ns), okay) && !defined(CONFIG_TRUSTED_EXECUTION_NONSECURE)
 	sau_tcm_ns_setup();
 #endif
 
