@@ -5,4 +5,3 @@ endif()
 
 add_subdirectory_ifdef(CONFIG_HAS_ALIF_SE_SERVICES se_services)
 
-add_subdirectory_ifdef(CONFIG_IEEE802154_ALIF_SUPPORT ieee802154)
