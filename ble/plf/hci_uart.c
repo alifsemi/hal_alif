@@ -71,32 +71,32 @@ void hci_uart_callback(const struct device *dev, void *user_data)
 		return;
 	}
 
-	void (*callback)(void *, uint8_t) = NULL;
-	void *data = NULL;
+	enum itf_status status = ITF_STATUS_OK;
 
-	while (uart_irq_rx_ready(uart_dev) && rx_buf_len < rx_buf_size) {
-		int read_bytes = uart_fifo_read(uart_dev, rx_buf_ptr + rx_buf_len, 1);
-
-		rx_buf_len += read_bytes;
+	while (rx_buf_len < rx_buf_size && uart_irq_rx_ready(uart_dev)) {
+		int count = uart_fifo_read(uart_dev, rx_buf_ptr + rx_buf_len,
+					  MIN(rx_buf_size - rx_buf_len, INT_MAX));
+		if (count == 0) {
+			return; /* Keep the partial packet armed for the next RX interrupt. */
+		}
+		if (count < 0) {
+			status = ITF_STATUS_ERROR;
+			break;
+		}
+		rx_buf_len += (uint32_t)count;
 	}
 
-	if (rx_buf_len == rx_buf_size) {
+	if (rx_buf_len == rx_buf_size || status != ITF_STATUS_OK) {
 		uart_irq_rx_disable(uart_dev);
-		/* Retrieve callback pointer */
-		callback = uart_env.rx.callback;
-		data = uart_env.rx.dummy;
+		void (*callback)(void *, uint8_t) = uart_env.rx.callback;
+		void *data = uart_env.rx.dummy;
 
+		uart_env.rx.callback = NULL;
+		uart_env.rx.dummy = NULL;
 		if (callback != NULL) {
-			/* Clear callback pointer */
-			uart_env.rx.callback = NULL;
-			uart_env.rx.dummy = NULL;
-
-			/* Call handler */
-			callback(data, ITF_STATUS_OK);
+			callback(data, status);
 		}
 	}
-
-	/* TODO error/overflow handling */
 }
 
 /**
